@@ -1,0 +1,22 @@
+# Entorno
+.env
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Datos locales (ya no se usan con Supabase)
+data/
+
+# Virtual env
+venv/
+.venv/
+env/
+
+# IDEs
+.vscode/
+.idea/
+
+# Vercel
+.vercel/

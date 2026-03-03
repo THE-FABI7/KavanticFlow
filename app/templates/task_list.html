@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Tareas — TaskFlow{% endblock %}
+
+{% block content %}
+<div x-data="{ confirmId: null }">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+    <div>
+      <h1 class="text-lg font-semibold text-slate-900">Lista de Tareas</h1>
+      <p class="text-slate-500 text-xs mt-0.5">{{ tasks | length }} tarea(s) encontrada(s)</p>
+    </div>
+    <a href="/" class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50
+      text-slate-700 px-3 py-1.5 text-xs font-medium">
+      Ver Kanban
+    </a>
+  </div>
+
+  <!-- Filters -->
+  <form method="GET" action="/tasks" class="bg-white border border-slate-200 p-3 mb-4 flex flex-wrap gap-2">
+    <select name="status_filter"
+      class="text-xs border border-slate-300 px-2 py-1.5 bg-white focus:outline-none focus:border-blue-600">
+      <option value="">📊 Todos los estados</option>
+      {% for s in statuses %}
+      <option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <select name="assigned_to"
+      class="text-xs border border-slate-300 px-2 py-1.5 bg-white focus:outline-none focus:border-blue-600">
+      <option value="">👤 Todos los usuarios</option>
+      {% for u in all_users %}
+      <option value="{{ u.id }}" {% if filter_user == u.id %}selected{% endif %}>{{ u.full_name }}</option>
+      {% endfor %}
+    </select>
+    <select name="priority"
+      class="text-xs border border-slate-300 px-2 py-1.5 bg-white focus:outline-none focus:border-blue-600">
+      <option value="">🎯 Prioridad</option>
+      {% for p in priorities %}
+      <option value="{{ p }}" {% if filter_priority == p %}selected{% endif %}>{{ p }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit"
+      class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 font-medium">
+      Filtrar
+    </button>
+    {% if filter_status or filter_user or filter_priority %}
+    <a href="/tasks" class="text-xs text-red-600 hover:bg-red-50 px-2 py-1.5">✕ Limpiar</a>
+    {% endif %}
+  </form>
+
+  <!-- Table -->
+  <div class="bg-white border border-slate-200 overflow-hidden">
+    {% if tasks %}
+    <table class="w-full text-xs">
+      <thead class="bg-slate-50 border-b border-slate-200">
+        <tr>
+          <th class="text-left px-3 py-2 font-medium text-slate-600 text-xs">Tarea</th>
+          <th class="text-left px-3 py-2 font-medium text-slate-600 text-xs hidden md:table-cell">Estado</th>
+          <th class="text-left px-3 py-2 font-medium text-slate-600 text-xs hidden lg:table-cell">Prioridad</th>
+          <th class="text-left px-3 py-2 font-medium text-slate-600 text-xs hidden lg:table-cell">Asignado</th>
+          <th class="text-left px-3 py-2 font-medium text-slate-600 text-xs hidden xl:table-cell">Fecha límite</th>
+          <th class="text-right px-3 py-2 font-medium text-slate-600 text-xs">Acciones</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for task in tasks %}
+        {% set user = users_map.get(task.assigned_to) %}
+        <tr class="hover:bg-slate-50">
+          <!-- Title + tags -->
+          <td class="px-3 py-2">
+            <a href="/tasks/{{ task.id }}" class="font-medium text-slate-900 hover:text-blue-600">
+              {{ task.title }}
+            </a>
+            {% if task.tags %}
+            <div class="flex flex-wrap gap-1 mt-1">
+              {% for tag in task.tags[:3] %}
+              <span class="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5">#{{ tag }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </td>
+          <!-- Status -->
+          <td class="px-3 py-2 hidden md:table-cell">
+            <span class="text-xs font-medium px-2 py-0.5
+              {% if task.status == 'To Do' %}bg-slate-100 text-slate-600
+              {% elif task.status == 'In Progress' %}bg-yellow-100 text-yellow-700
+              {% else %}bg-green-100 text-green-700{% endif %}">
+              {{ task.status }}
+            </span>
+          </td>
+          <!-- Priority -->
+          <td class="px-3 py-2 hidden lg:table-cell">
+            <span class="text-xs font-medium px-2 py-0.5
+              {% if task.priority == 'Alta' %}bg-red-100 text-red-700
+              {% elif task.priority == 'Media' %}bg-amber-100 text-amber-700
+              {% else %}bg-green-100 text-green-700{% endif %}">
+              {{ task.priority }}
+            </span>
+          </td>
+          <!-- Assigned -->
+          <td class="px-3 py-2 hidden lg:table-cell">
+            {% if user %}
+            <div class="flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded text-white text-xs font-medium flex items-center justify-center"
+                style="background-color: {{ user.avatar_color }}">
+                {{ user.full_name[0].upper() }}
+              </span>
+              <span class="text-slate-700 text-xs">{{ user.full_name }}</span>
+            </div>
+            {% else %}
+            <span class="text-slate-400 text-xs">Sin asignar</span>
+            {% endif %}
+          </td>
+          <!-- Due date -->
+          <td class="px-3 py-2 hidden xl:table-cell">
+            {% if task.due_date %}
+            <span class="text-xs text-slate-500">{{ task.due_date }}</span>
+            {% else %}
+            <span class="text-slate-300 text-xs">—</span>
+            {% endif %}
+          </td>
+          <!-- Actions -->
+          <td class="px-3 py-2 text-right">
+            <div class="flex items-center justify-end gap-1.5">
+              <a href="/tasks/{{ task.id }}"
+                class="text-xs text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-1 font-medium">
+                Ver
+              </a>
+              <button
+                @click="if(confirm('¿Eliminar esta tarea?')) { document.getElementById('del-{{ task.id }}').submit() }"
+                class="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 px-2 py-1 font-medium">
+                Eliminar
+              </button>
+              <form id="del-{{ task.id }}" action="/tasks/{{ task.id }}/delete" method="POST" class="hidden"></form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="text-center py-12 text-slate-400">
+      <p class="text-3xl mb-2">📭</p>
+      <p class="font-medium text-sm">No hay tareas con estos filtros</p>
+      <a href="/tasks" class="text-blue-600 hover:underline text-xs mt-1 inline-block">Limpiar filtros</a>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
