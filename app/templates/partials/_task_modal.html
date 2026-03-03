@@ -1,0 +1,308 @@
+{# ──────────────────────────────────────────────────────────────────────────
+   Modal de tareas (crear/ver/editar)
+   ────────────────────────────────────────────────────────────────────────── #}
+
+<div x-show="showModal" x-cloak
+  class="fixed inset-0 z-50 overflow-y-auto"
+  aria-modal="true">
+  
+  {# Backdrop #}
+  <div class="fixed inset-0 bg-black/40 backdrop-blur-sm" @click="closeModal()"></div>
+
+  {# Panel del modal #}
+  <div class="relative min-h-full flex items-center justify-center p-4">
+    <div class="relative bg-white w-full max-w-2xl border border-slate-200" @click.stop>
+
+      {# ────────────────────────────────────────────────────────────────
+         MODO: CREATE
+         ──────────────────────────────────────────────────────────────── #}
+      <template x-if="mode === 'create'">
+        <div>
+          <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <h2 class="text-sm font-semibold text-slate-900">✨ Nueva Tarea</h2>
+            <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+          
+          <form method="POST" action="/tasks/create" class="p-6 space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Título *</label>
+              <input type="text" name="title" required autofocus
+                class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600"/>
+            </div>
+            
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Descripción</label>
+              <textarea name="description" rows="3"
+                class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600 resize-none"></textarea>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Prioridad</label>
+                <select name="priority"
+                  class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600 bg-white">
+                  <template x-for="p in priorities" :key="p">
+                    <option :value="p" x-text="p"></option>
+                  </template>
+                </select>
+              </div>
+              
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Asignar a</label>
+                <select name="assigned_to"
+                  class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600 bg-white">
+                  <option value="">Sin asignar</option>
+                  <template x-for="u in usersData" :key="u.id">
+                    <option :value="u.id" x-text="u.full_name"></option>
+                  </template>
+                </select>
+              </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Fecha límite</label>
+                <input type="date" name="due_date"
+                  class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600"/>
+              </div>
+              
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Etiquetas (coma)</label>
+                <input type="text" name="tags" placeholder="frontend, bug, urgent"
+                  class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600"/>
+              </div>
+            </div>
+            
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" @click="closeModal()"
+                class="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 transition-colors">
+                Cancelar
+              </button>
+              <button type="submit"
+                class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors">
+                Crear tarea
+              </button>
+            </div>
+          </form>
+        </div>
+      </template>
+
+      {# ────────────────────────────────────────────────────────────────
+         MODO: VIEW
+         ──────────────────────────────────────────────────────────────── #}
+      <template x-if="mode === 'view' && task">
+        <div>
+          <div class="flex items-start justify-between px-6 py-4 border-b border-slate-200">
+            <div class="flex-1 pr-4">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-xs px-2 py-0.5 font-medium"
+                  :class="{
+                    'bg-slate-100 text-slate-600': task.status === 'To Do',
+                    'bg-yellow-100 text-yellow-700': task.status === 'In Progress',
+                    'bg-green-100 text-green-700': task.status === 'Done'
+                  }"
+                  x-text="task.status">
+                </span>
+              </div>
+              <h2 class="text-lg font-semibold text-slate-900" x-text="task.title"></h2>
+            </div>
+            <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 flex-shrink-0 transition-colors">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+            {# Descripción #}
+            <div>
+              <p class="text-xs font-medium text-slate-400 uppercase tracking-wide mb-1">Descripción</p>
+              <p class="text-xs text-slate-700" x-text="task.description || 'Sin descripción'"></p>
+            </div>
+
+            {# Grid de detalles #}
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wide mb-1">Prioridad</p>
+                <span x-text="task.priority"
+                  class="text-xs font-medium px-2 py-0.5"
+                  :class="{
+                    'bg-red-100 text-red-700': task.priority === 'Alta',
+                    'bg-amber-100 text-amber-700': task.priority === 'Media',
+                    'bg-green-100 text-green-700': task.priority === 'Baja'
+                  }">
+                </span>
+              </div>
+              <div>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wide mb-1">Asignado a</p>
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center"
+                    :style="`background-color: ${getUserColor(task.assigned_to)}`"
+                    x-text="getUserName(task.assigned_to)[0]?.toUpperCase()"></span>
+                  <span class="text-xs text-slate-700" x-text="getUserName(task.assigned_to)"></span>
+                </div>
+              </div>
+              <div>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wide mb-1">Fecha límite</p>
+                <p class="text-xs text-slate-700" x-text="task.due_date || '—'"></p>
+              </div>
+              <div>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wide mb-1">Creado</p>
+                <p class="text-xs text-slate-700" x-text="task.created_at ? task.created_at.slice(0,10) : '—'"></p>
+              </div>
+              <template x-if="task.completed_at">
+                <div>
+                  <p class="text-xs font-medium text-slate-400 uppercase tracking-wide mb-1">Completado</p>
+                  <p class="text-xs text-green-700" x-text="task.completed_at.slice(0,10)"></p>
+                </div>
+              </template>
+            </div>
+
+            {# Etiquetas #}
+            <template x-if="task.tags && task.tags.length">
+              <div>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">Etiquetas</p>
+                <div class="flex flex-wrap gap-1">
+                  <template x-for="tag in task.tags" :key="tag">
+                    <span class="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 font-medium" x-text="'#' + tag"></span>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            {# Cambiar estado #}
+            <div>
+              <p class="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">Cambiar estado</p>
+              <div class="flex gap-2">
+                <template x-for="s in statuses" :key="s">
+                  <form :action="`/tasks/${task.id}/status`" method="POST">
+                    <input type="hidden" name="new_status" :value="s"/>
+                    <button type="submit"
+                      class="text-xs px-3 py-1.5 border transition-colors font-medium"
+                      :class="task.status === s
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                      x-text="s">
+                    </button>
+                  </form>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          {# Footer con acciones #}
+          <div class="flex items-center justify-between px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <button @click="confirmDelete(task.id)"
+              class="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 px-3 py-1.5 transition-colors font-medium">
+              🗑️ Eliminar
+            </button>
+            <div class="flex gap-2">
+              <a :href="`/tasks/${task.id}`"
+                class="text-xs text-slate-600 hover:bg-slate-100 px-3 py-1.5 transition-colors font-medium">
+                Ver detalle
+              </a>
+              <button @click="mode='edit'"
+                class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 transition-colors font-medium">
+                ✏️ Editar
+              </button>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      {# ────────────────────────────────────────────────────────────────
+         MODO: EDIT
+         ──────────────────────────────────────────────────────────────── #}
+      <template x-if="mode === 'edit' && task">
+        <div>
+          <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <h2 class="text-sm font-semibold text-slate-900">✏️ Editar Tarea</h2>
+            <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+
+          <form :action="`/tasks/${task.id}/edit`" method="POST" class="p-6 space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Título *</label>
+              <input type="text" name="title" :value="task.title" required
+                class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600"/>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Descripción</label>
+              <textarea name="description" rows="3"
+                class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600 resize-none"
+                x-text="task.description"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Estado</label>
+                <select name="status_field"
+                  class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600 bg-white">
+                  <template x-for="s in statuses" :key="s">
+                    <option :value="s" :selected="task.status === s" x-text="s"></option>
+                  </template>
+                </select>
+              </div>
+              
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Prioridad</label>
+                <select name="priority"
+                  class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600 bg-white">
+                  <template x-for="p in priorities" :key="p">
+                    <option :value="p" :selected="task.priority === p" x-text="p"></option>
+                  </template>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Asignar a</label>
+                <select name="assigned_to"
+                  class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600 bg-white">
+                  <option value="">Sin asignar</option>
+                  <template x-for="u in usersData" :key="u.id">
+                    <option :value="u.id" :selected="task.assigned_to === u.id" x-text="u.full_name"></option>
+                  </template>
+                </select>
+              </div>
+              
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Fecha límite</label>
+                <input type="date" name="due_date" :value="task.due_date || ''"
+                  class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600"/>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Etiquetas</label>
+              <input type="text" name="tags" :value="(task.tags || []).join(', ')" placeholder="frontend, bug"
+                class="w-full px-2 py-1.5 border border-slate-300 text-xs focus:outline-none focus:border-blue-600"/>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" @click="mode='view'"
+                class="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 transition-colors">
+                Cancelar
+              </button>
+              <button type="submit"
+                class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors">
+                Guardar cambios
+              </button>
+            </div>
+          </form>
+        </div>
+      </template>
+
+    </div>
+  </div>
+</div>

@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% import "macros.html" as m %}
 {% block title %}Tablero — KavanticFlow{% endblock %}
 
 {% block content %}
 {% set all_tasks_flat = board['To Do'] + board['In Progress'] + board['Done'] %}
 
-<!-- ── Pasar datos al JS ANTES del x-data ───────────────────────────────── -->
+{# ── Inyectar datos para Alpine.js ───────────────────────────────────────── #}
 <script>
   const TASKS_DATA  = {{ all_tasks_flat | tojson }};
   const USERS_DATA  = {{ all_users | tojson }};
@@ -13,38 +14,44 @@
   const CURRENT_UID = "{{ session_user_id }}";
 </script>
 
-<!-- ── Componente Alpine ÚNICO que envuelve todo ─────────────────────────── -->
+{# ── Componente Alpine principal ─────────────────────────────────────────── #}
 <div x-data="taskBoard()" @keydown.escape.window="closeModal()">
 
-  <!-- ── Tabs: Kanban / Calendario ────────────────────────────────────────── -->
+  {# ── Tabs de navegación ────────────────────────────────────────────────── #}
   <div class="flex items-center gap-0 mb-4 border-b border-slate-200">
     <button @click="activeTab='kanban'"
       :class="activeTab==='kanban' ? 'border-b-2 border-blue-600 text-blue-600 font-medium' : 'text-slate-600 hover:text-slate-900'"
       class="flex items-center gap-2 px-3 py-2 text-xs transition-all">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="1" stroke-width="2"/><rect x="14" y="3" width="7" height="11" rx="1" stroke-width="2"/></svg>
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="18" rx="1" stroke-width="2"/>
+        <rect x="14" y="3" width="7" height="11" rx="1" stroke-width="2"/>
+      </svg>
       Tablero Kanban
     </button>
     <button @click="activeTab='calendar'"
       :class="activeTab==='calendar' ? 'border-b-2 border-blue-600 text-blue-600 font-medium' : 'text-slate-600 hover:text-slate-900'"
       class="flex items-center gap-2 px-3 py-2 text-xs transition-all">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="18" rx="2" stroke-width="2"/>
+        <path stroke-linecap="round" stroke-width="2" d="M16 2v4M8 2v4M3 10h18"/>
+      </svg>
       Calendario
     </button>
   </div>
 
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
-  <!-- ── VISTA KANBAN ──────────────────────────────────────────────────── -->
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  {# ══════════════════════════════════════════════════════════════════════
+     ── VISTA KANBAN
+     ══════════════════════════════════════════════════════════════════════ #}
   <div x-show="activeTab==='kanban'">
 
-    <!-- Header -->
+    {# Header con botón de crear #}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
       <div>
         <h1 class="text-lg font-semibold text-slate-900">Tablero Kanban</h1>
         <p class="text-slate-500 text-xs mt-0.5">Vista general del proyecto</p>
       </div>
       <button @click="openCreate()"
-        class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 font-medium text-xs">
+        class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 font-medium text-xs transition-colors">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
         </svg>
@@ -52,31 +59,16 @@
       </button>
     </div>
 
-    <!-- Métricas -->
+    {# Métricas #}
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-4">
-      <div class="bg-white border border-slate-200 p-3">
-        <p class="text-xs text-slate-500 font-medium">Total</p>
-        <p class="text-xl font-semibold text-slate-900 mt-1">{{ metrics.total }}</p>
-      </div>
-      <div class="bg-white border border-slate-200 p-3">
-        <p class="text-xs text-slate-500 font-medium">Por hacer</p>
-        <p class="text-xl font-semibold text-blue-600 mt-1">{{ metrics.by_status['To Do'] }}</p>
-      </div>
-      <div class="bg-white border border-slate-200 p-3">
-        <p class="text-xs text-slate-500 font-medium">En progreso</p>
-        <p class="text-xl font-semibold text-yellow-600 mt-1">{{ metrics.by_status['In Progress'] }}</p>
-      </div>
-      <div class="bg-white border border-slate-200 p-3">
-        <p class="text-xs text-slate-500 font-medium">Completadas</p>
-        <p class="text-xl font-semibold text-green-600 mt-1">{{ metrics.by_status['Done'] }}</p>
-      </div>
-      <div class="bg-white border border-slate-200 p-3">
-        <p class="text-xs text-slate-500 font-medium">Vencidas</p>
-        <p class="text-xl font-semibold text-red-600 mt-1">{{ metrics.overdue }}</p>
-      </div>
+      {{ m.metric_card('Total', metrics.total, 'slate') }}
+      {{ m.metric_card('Por hacer', metrics.by_status['To Do'], 'blue') }}
+      {{ m.metric_card('En progreso', metrics.by_status['In Progress'], 'yellow') }}
+      {{ m.metric_card('Completadas', metrics.by_status['Done'], 'green') }}
+      {{ m.metric_card('Vencidas', metrics.overdue, 'red') }}
     </div>
 
-    <!-- Productividad -->
+    {# Productividad #}
     <div class="bg-white border border-slate-200 p-3 mb-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-4">
@@ -97,7 +89,7 @@
       </div>
     </div>
 
-    <!-- Filtros -->
+    {# Filtros #}
     <form method="GET" action="/" class="flex flex-wrap gap-2 mb-4">
       <select name="assigned_to"
         class="text-xs border border-slate-300 px-2 py-1.5 bg-white focus:outline-none focus:border-blue-600">
@@ -123,10 +115,10 @@
       {% endif %}
     </form>
 
-    <!-- Columnas Kanban -->
+    {# Columnas Kanban #}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
       {% set col_config = [
-        ('To Do',       'bg-slate-100',   'text-slate-700',   'border-slate-300',  '🔵'),
+        ('To Do',       'bg-slate-100',  'text-slate-700',  'border-slate-300', '🔵'),
         ('In Progress', 'bg-yellow-50',  'text-yellow-800', 'border-yellow-300','🟡'),
         ('Done',        'bg-green-50',   'text-green-800',  'border-green-300', '🟢'),
       ] %}
@@ -134,6 +126,7 @@
       {% for col_status, col_bg, col_text, col_border, icon in col_config %}
       {% set col_tasks = board[col_status] %}
       <div class="flex flex-col overflow-hidden border {{ col_border }}">
+        {# Encabezado de columna #}
         <div class="{{ col_bg }} px-3 py-2 flex items-center justify-between border-b {{ col_border }}">
           <div class="flex items-center gap-2">
             <span class="text-xs">{{ icon }}</span>
@@ -143,32 +136,39 @@
             {{ col_tasks | length }}
           </span>
         </div>
-        <div class="kanban-col bg-slate-50/50 p-2 space-y-2 flex-1">
+
+        {# Tarjetas de tareas #}
+        <div class="bg-slate-50/50 p-2 space-y-2 flex-1 overflow-y-auto min-h-[400px]">
           {% for task in col_tasks %}
           {% set user = users_map.get(task.assigned_to) %}
           {% set overdue = task.due_date and task.status != 'Done' and task.due_date < now_date %}
-          <div class="task-card bg-white border border-slate-200 p-2 cursor-pointer priority-{{ task.priority | lower }}"
+          
+          <div class="bg-white border border-slate-200 p-2 cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all"
             @click="openView('{{ task.id }}')">
+            
+            {# Tags #}
             {% if task.tags %}
             <div class="flex flex-wrap gap-1 mb-1.5">
               {% for tag in task.tags %}
-              <span class="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 font-medium">#{{ tag }}</span>
+              {{ m.tag(tag) }}
               {% endfor %}
             </div>
             {% endif %}
+
+            {# Título #}
             <p class="text-xs font-medium text-slate-900 mb-1 leading-snug">{{ task.title }}</p>
+
+            {# Descripción truncada #}
             {% if task.description %}
-            <p class="text-xs text-slate-500 mb-1.5 line-clamp-2">{{ task.description[:80] }}{% if task.description|length > 80 %}…{% endif %}</p>
+            <p class="text-xs text-slate-500 mb-1.5 line-clamp-2">
+              {{ task.description[:80] }}{% if task.description|length > 80 %}…{% endif %}
+            </p>
             {% endif %}
+
+            {# Footer: prioridad + fecha + usuario #}
             <div class="flex items-center justify-between mt-1.5">
-              <div class="flex items-center gap-1">
-                {% if task.priority == 'Alta' %}
-                <span class="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 font-medium">🔴 Alta</span>
-                {% elif task.priority == 'Media' %}
-                <span class="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 font-medium">🟡 Media</span>
-                {% else %}
-                <span class="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 font-medium">🟢 Baja</span>
-                {% endif %}
+              <div>
+                {{ m.priority_badge(task.priority) }}
               </div>
               <div class="flex items-center gap-1">
                 {% if task.due_date %}
@@ -182,37 +182,34 @@
                   {{ user.full_name[0].upper() }}
                 </span>
                 {% else %}
-                <span class="w-5 h-5 rounded bg-slate-200 text-slate-500 text-xs font-medium flex items-center justify-center" title="Sin asignar">?</span>
+                <span class="w-5 h-5 rounded bg-slate-200 text-slate-500 text-xs font-medium flex items-center justify-center" 
+                  title="Sin asignar">?</span>
                 {% endif %}
               </div>
             </div>
           </div>
           {% else %}
-          <div class="text-center py-8 text-slate-400 text-xs">
-            <p class="text-xl mb-1">📭</p>
-            Sin tareas
-          </div>
+          {{ m.empty_state('Sin tareas', '📭') }}
           {% endfor %}
         </div>
       </div>
       {% endfor %}
     </div>
-  </div><!-- end kanban -->
+  </div>{# end kanban #}
 
-
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
-  <!-- ── VISTA CALENDARIO ─────────────────────────────────────────────── -->
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  {# ══════════════════════════════════════════════════════════════════════
+     ── VISTA CALENDARIO
+     ══════════════════════════════════════════════════════════════════════ #}
   <div x-show="activeTab==='calendar'" x-cloak>
 
-    <!-- Calendar Header -->
+    {# Header #}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
       <div>
         <h1 class="text-lg font-semibold text-slate-900">Calendario de Tareas</h1>
         <p class="text-slate-500 text-xs mt-0.5">Vista mensual de fechas límite</p>
       </div>
       <button @click="openCreate()"
-        class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 font-medium text-xs">
+        class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 font-medium text-xs transition-colors">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
         </svg>
@@ -220,19 +217,19 @@
       </button>
     </div>
 
-    <!-- Filtro por usuario en calendario -->
+    {# Filtro por usuario #}
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <span class="text-xs text-slate-500 font-medium">Filtrar por persona:</span>
       <button @click="calFilterUser=''"
         :class="calFilterUser==='' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50'"
-        class="text-xs px-2 py-1 font-medium">
+        class="text-xs px-2 py-1 font-medium transition-colors">
         Todos
       </button>
       <template x-for="u in usersData" :key="u.id">
         <button @click="calFilterUser=u.id"
           :class="calFilterUser===u.id ? 'text-white' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'"
           :style="calFilterUser===u.id ? `background-color: ${u.avatar_color}; border-color: ${u.avatar_color}` : ''"
-          class="text-xs px-2 py-1 font-medium flex items-center gap-1 border">
+          class="text-xs px-2 py-1 font-medium flex items-center gap-1 border transition-colors">
           <span class="w-4 h-4 rounded text-white text-xs font-medium flex items-center justify-center"
             :style="`background-color: ${u.avatar_color}`"
             x-text="u.full_name[0].toUpperCase()"></span>
@@ -241,30 +238,31 @@
       </template>
     </div>
 
-    <!-- Navegación mes -->
+    {# Navegación y grid del calendario #}
     <div class="bg-white border border-slate-200 overflow-hidden">
+      {# Controles de mes #}
       <div class="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-slate-50">
-        <button @click="prevMonth()" class="p-1.5 hover:bg-slate-100 text-slate-600">
+        <button @click="prevMonth()" class="p-1.5 hover:bg-slate-100 text-slate-600 transition-colors">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
           </svg>
         </button>
         <h2 class="text-sm font-semibold text-slate-900" x-text="calMonthLabel"></h2>
-        <button @click="nextMonth()" class="p-1.5 hover:bg-slate-100 text-slate-600">
+        <button @click="nextMonth()" class="p-1.5 hover:bg-slate-100 text-slate-600 transition-colors">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
           </svg>
         </button>
       </div>
 
-      <!-- Días de la semana -->
+      {# Encabezado días semana #}
       <div class="grid grid-cols-7 border-b border-slate-100">
         <template x-for="d in ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']" :key="d">
           <div class="text-center text-xs font-medium text-slate-400 py-2" x-text="d"></div>
         </template>
       </div>
 
-      <!-- Celdas del mes -->
+      {# Celdas del calendario #}
       <div class="grid grid-cols-7">
         <template x-for="(cell, idx) in calCells" :key="idx">
           <div class="min-h-[100px] border-b border-r border-slate-100 p-1 last:border-r-0"
@@ -274,7 +272,7 @@
               'border-b-0': idx >= calCells.length - 7
             }">
 
-            <!-- Número del día -->
+            {# Número día #}
             <div class="flex justify-end mb-1">
               <span class="text-xs font-medium w-5 h-5 flex items-center justify-center"
                 :class="{
@@ -285,11 +283,11 @@
                 x-text="cell.day"></span>
             </div>
 
-            <!-- Tareas del día -->
+            {# Tareas del día (max 3 visibles) #}
             <template x-for="(t, ti) in getTasksForCell(cell)" :key="t.id">
               <div x-show="ti < 3"
                 @click="openView(t.id)"
-                class="text-xs px-1 py-0.5 mb-0.5 cursor-pointer truncate font-medium hover:opacity-80"
+                class="text-xs px-1 py-0.5 mb-0.5 cursor-pointer truncate font-medium hover:opacity-80 transition-opacity"
                 :class="{
                   'bg-red-100 text-red-700': t.priority === 'Alta',
                   'bg-amber-100 text-amber-700': t.priority === 'Media',
@@ -301,9 +299,9 @@
               </div>
             </template>
 
-            <!-- +N más -->
+            {# "Ver más" #}
             <template x-if="getTasksForCell(cell).length > 3">
-              <div class="text-xs text-indigo-500 font-semibold px-1 cursor-pointer hover:text-indigo-700"
+              <div class="text-xs text-blue-600 font-medium px-1 cursor-pointer hover:text-blue-700 transition-colors"
                 @click="openDayDetail(cell)"
                 x-text="`+${getTasksForCell(cell).length - 3} más`">
               </div>
@@ -313,496 +311,35 @@
       </div>
     </div>
 
-    <!-- Leyenda -->
+    {# Leyenda #}
     <div class="flex flex-wrap items-center gap-4 mt-4 px-1">
-      <span class="text-xs text-gray-400 font-medium">Prioridad:</span>
-      <span class="flex items-center gap-1.5 text-xs text-red-700"><span class="w-3 h-3 rounded bg-red-100 inline-block"></span>Alta</span>
-      <span class="flex items-center gap-1.5 text-xs text-amber-700"><span class="w-3 h-3 rounded bg-amber-100 inline-block"></span>Media</span>
-      <span class="flex items-center gap-1.5 text-xs text-green-700"><span class="w-3 h-3 rounded bg-green-100 inline-block"></span>Baja</span>
-      <span class="flex items-center gap-1.5 text-xs text-gray-400"><span class="w-3 h-3 rounded bg-gray-100 inline-block"></span>Completada</span>
+      <span class="text-xs text-slate-500 font-medium">Prioridad:</span>
+      <span class="flex items-center gap-1.5 text-xs text-red-700">
+        <span class="w-3 h-3 bg-red-100 inline-block"></span>Alta
+      </span>
+      <span class="flex items-center gap-1.5 text-xs text-amber-700">
+        <span class="w-3 h-3 bg-amber-100 inline-block"></span>Media
+      </span>
+      <span class="flex items-center gap-1.5 text-xs text-green-700">
+        <span class="w-3 h-3 bg-green-100 inline-block"></span>Baja
+      </span>
+      <span class="flex items-center gap-1.5 text-xs text-slate-400">
+        <span class="w-3 h-3 bg-slate-100 inline-block"></span>Completada
+      </span>
     </div>
 
-    <!-- Panel detalle día (sidebar) -->
-    <div x-show="dayDetailOpen" x-cloak
-      class="fixed inset-y-0 right-0 w-80 bg-white border-l border-gray-200 shadow-2xl z-40 flex flex-col"
-      x-transition:enter="transition ease-out duration-200"
-      x-transition:enter-start="translate-x-full"
-      x-transition:enter-end="translate-x-0"
-      x-transition:leave="transition ease-in duration-150"
-      x-transition:leave-start="translate-x-0"
-      x-transition:leave-end="translate-x-full">
-      <div class="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50">
-        <h3 class="font-bold text-gray-900" x-text="dayDetailLabel"></h3>
-        <button @click="dayDetailOpen=false" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-200">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="flex-1 overflow-y-auto p-4 space-y-2">
-        <template x-for="t in dayDetailTasks" :key="t.id">
-          <div @click="openView(t.id); dayDetailOpen=false"
-            class="bg-white border border-gray-200 rounded-lg p-3 cursor-pointer hover:border-indigo-300 hover:shadow-sm transition-all">
-            <div class="flex items-start justify-between gap-2 mb-1">
-              <p class="text-sm font-semibold text-gray-800 leading-snug" x-text="t.title"></p>
-              <span class="text-xs px-1.5 py-0.5 rounded-full font-medium flex-shrink-0"
-                :class="{
-                  'bg-red-100 text-red-700': t.priority === 'Alta',
-                  'bg-amber-100 text-amber-700': t.priority === 'Media',
-                  'bg-green-100 text-green-700': t.priority === 'Baja'
-                }"
-                x-text="t.priority">
-              </span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-xs px-2 py-0.5 rounded-full"
-                :class="{
-                  'bg-gray-100 text-gray-600': t.status === 'To Do',
-                  'bg-yellow-100 text-yellow-700': t.status === 'In Progress',
-                  'bg-green-100 text-green-700': t.status === 'Done'
-                }"
-                x-text="t.status">
-              </span>
-              <div class="flex items-center gap-1.5">
-                <template x-if="getUserByUid(t.assigned_to)">
-                  <span class="w-5 h-5 rounded-full text-white text-xs font-bold flex items-center justify-center"
-                    :style="`background-color: ${getUserColor(t.assigned_to)}`"
-                    x-text="getUserName(t.assigned_to)[0]?.toUpperCase()"></span>
-                </template>
-                <span class="text-xs text-gray-500" x-text="getUserName(t.assigned_to)"></span>
-              </div>
-            </div>
-          </div>
-        </template>
-        <div x-show="dayDetailTasks.length === 0" class="text-center py-8 text-gray-400 text-sm">
-          <p class="text-2xl mb-1">📭</p>
-          Sin tareas este día
-        </div>
-      </div>
-    </div>
-    <!-- Backdrop para dayDetail -->
-    <div x-show="dayDetailOpen" x-cloak
-      class="fixed inset-0 z-30 bg-black/10"
-      @click="dayDetailOpen=false">
-    </div>
+    {# Panel detalle día (sidebar) #}
+    {% include 'partials/_day_detail_sidebar.html' %}
 
-  </div><!-- end calendar -->
+  </div>{# end calendar #}
 
+  {# ══════════════════════════════════════════════════════════════════════
+     ── MODAL OVERLAY (create/view/edit)
+     ══════════════════════════════════════════════════════════════════════ #}
+  {% include 'partials/_task_modal.html' %}
 
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
-  <!-- ── MODAL OVERLAY ────────────────────────────────────────────────── -->
-  <!-- ══════════════════════════════════════════════════════════════════════ -->
-  <div x-show="showModal" x-cloak
-    class="fixed inset-0 z-50 overflow-y-auto"
-    aria-modal="true">
-    <!-- Backdrop -->
-    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm" @click="closeModal()"></div>
+</div>{# end x-data #}
 
-    <!-- Panel -->
-    <div class="relative min-h-full flex items-center justify-center p-4">
-      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl border border-gray-200" @click.stop>
-
-        <!-- ── CREATE ─────────────────────────────────────────────────── -->
-        <template x-if="mode === 'create'">
-          <div>
-            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h2 class="text-lg font-bold text-gray-900">✨ Nueva Tarea</h2>
-              <button @click="closeModal()" class="text-gray-400 hover:text-gray-600">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-              </button>
-            </div>
-            <form method="POST" action="/tasks/create" class="p-6 space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Título *</label>
-                <input type="text" name="title" required autofocus
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"/>
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
-                <textarea name="description" rows="3"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none resize-none"></textarea>
-              </div>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Prioridad</label>
-                  <select name="priority"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none bg-white">
-                    <template x-for="p in priorities" :key="p">
-                      <option :value="p" x-text="p"></option>
-                    </template>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Asignar a</label>
-                  <select name="assigned_to"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none bg-white">
-                    <option value="">Sin asignar</option>
-                    <template x-for="u in usersData" :key="u.id">
-                      <option :value="u.id" x-text="u.full_name"></option>
-                    </template>
-                  </select>
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Fecha límite</label>
-                  <input type="date" name="due_date"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"/>
-                </div>
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Etiquetas (separadas por coma)</label>
-                  <input type="text" name="tags" placeholder="ej: frontend, bug, urgent"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"/>
-                </div>
-              </div>
-              <div class="flex justify-end gap-3 pt-2">
-                <button type="button" @click="closeModal()"
-                  class="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">Cancelar</button>
-                <button type="submit"
-                  class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition-colors">
-                  Crear tarea
-                </button>
-              </div>
-            </form>
-          </div>
-        </template>
-
-        <!-- ── VIEW ───────────────────────────────────────────────────── -->
-        <template x-if="mode === 'view' && task">
-          <div>
-            <div class="flex items-start justify-between px-6 py-4 border-b border-gray-100">
-              <div class="flex-1 pr-4">
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="text-xs px-2 py-0.5 rounded-full font-medium"
-                    :class="{
-                      'bg-gray-100 text-gray-600': task.status === 'To Do',
-                      'bg-yellow-100 text-yellow-700': task.status === 'In Progress',
-                      'bg-green-100 text-green-700': task.status === 'Done'
-                    }"
-                    x-text="task.status">
-                  </span>
-                </div>
-                <h2 class="text-xl font-bold text-gray-900" x-text="task.title"></h2>
-              </div>
-              <button @click="closeModal()" class="text-gray-400 hover:text-gray-600 flex-shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-              </button>
-            </div>
-            <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-              <div>
-                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Descripción</p>
-                <p class="text-sm text-gray-700" x-text="task.description || 'Sin descripción'"></p>
-              </div>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Prioridad</p>
-                  <span x-text="task.priority"
-                    class="text-sm font-medium px-2 py-0.5 rounded-full"
-                    :class="{
-                      'bg-red-100 text-red-700': task.priority === 'Alta',
-                      'bg-amber-100 text-amber-700': task.priority === 'Media',
-                      'bg-green-100 text-green-700': task.priority === 'Baja'
-                    }">
-                  </span>
-                </div>
-                <div>
-                  <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Asignado a</p>
-                  <div class="flex items-center gap-2">
-                    <span class="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center"
-                      :style="`background-color: ${getUserColor(task.assigned_to)}`"
-                      x-text="getUserName(task.assigned_to)[0]?.toUpperCase()"></span>
-                    <span class="text-sm text-gray-700" x-text="getUserName(task.assigned_to)"></span>
-                  </div>
-                </div>
-                <div>
-                  <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Fecha límite</p>
-                  <p class="text-sm text-gray-700" x-text="task.due_date || '—'"></p>
-                </div>
-                <div>
-                  <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Creado</p>
-                  <p class="text-sm text-gray-700" x-text="task.created_at ? task.created_at.slice(0,10) : '—'"></p>
-                </div>
-                <template x-if="task.completed_at">
-                  <div>
-                    <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Completado</p>
-                    <p class="text-sm text-green-700" x-text="task.completed_at.slice(0,10)"></p>
-                  </div>
-                </template>
-              </div>
-              <template x-if="task.tags && task.tags.length">
-                <div>
-                  <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Etiquetas</p>
-                  <div class="flex flex-wrap gap-1">
-                    <template x-for="tag in task.tags" :key="tag">
-                      <span class="text-xs bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-medium" x-text="'#' + tag"></span>
-                    </template>
-                  </div>
-                </div>
-              </template>
-              <div>
-                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Cambiar estado</p>
-                <div class="flex gap-2">
-                  <template x-for="s in statuses" :key="s">
-                    <form :action="`/tasks/${task.id}/status`" method="POST">
-                      <input type="hidden" name="new_status" :value="s"/>
-                      <button type="submit"
-                        class="text-xs px-3 py-1.5 rounded-lg border transition-colors font-medium"
-                        :class="task.status === s
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'"
-                        x-text="s">
-                      </button>
-                    </form>
-                  </template>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-gray-50 rounded-b-2xl">
-              <button @click="confirmDelete(task.id)"
-                class="text-sm text-red-500 hover:text-red-700 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors font-medium">
-                🗑️ Eliminar
-              </button>
-              <div class="flex gap-2">
-                <a :href="`/tasks/${task.id}`"
-                  class="text-sm text-gray-600 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors font-medium">
-                  Ver detalle
-                </a>
-                <button @click="mode='edit'"
-                  class="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg transition-colors font-medium">
-                  ✏️ Editar
-                </button>
-              </div>
-            </div>
-          </div>
-        </template>
-
-        <!-- ── EDIT ───────────────────────────────────────────────────── -->
-        <template x-if="mode === 'edit' && task">
-          <div>
-            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h2 class="text-lg font-bold text-gray-900">✏️ Editar Tarea</h2>
-              <button @click="closeModal()" class="text-gray-400 hover:text-gray-600">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-              </button>
-            </div>
-            <form :action="`/tasks/${task.id}/edit`" method="POST" class="p-6 space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Título *</label>
-                <input type="text" name="title" :value="task.title" required
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"/>
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
-                <textarea name="description" rows="3"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none resize-none"
-                  x-text="task.description"></textarea>
-              </div>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Estado</label>
-                  <select name="status_field"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none bg-white">
-                    <template x-for="s in statuses" :key="s">
-                      <option :value="s" :selected="task.status === s" x-text="s"></option>
-                    </template>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Prioridad</label>
-                  <select name="priority"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none bg-white">
-                    <template x-for="p in priorities" :key="p">
-                      <option :value="p" :selected="task.priority === p" x-text="p"></option>
-                    </template>
-                  </select>
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Asignar a</label>
-                  <select name="assigned_to"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none bg-white">
-                    <option value="">Sin asignar</option>
-                    <template x-for="u in usersData" :key="u.id">
-                      <option :value="u.id" :selected="task.assigned_to === u.id" x-text="u.full_name"></option>
-                    </template>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Fecha límite</label>
-                  <input type="date" name="due_date" :value="task.due_date || ''"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"/>
-                </div>
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Etiquetas</label>
-                <input type="text" name="tags" :value="(task.tags || []).join(', ')" placeholder="ej: frontend, bug"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"/>
-              </div>
-              <div class="flex justify-end gap-3 pt-2">
-                <button type="button" @click="mode='view'"
-                  class="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">Cancelar</button>
-                <button type="submit"
-                  class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition-colors">
-                  Guardar cambios
-                </button>
-              </div>
-            </form>
-          </div>
-        </template>
-
-      </div>
-    </div>
-  </div><!-- end modal -->
-
-</div><!-- end x-data taskBoard -->
-
-
-<!-- ── Alpine Component Script ─────────────────────────────────────────────── -->
-<script>
-function taskBoard() {
-  const today = new Date();
-
-  return {
-    // ── Tabs
-    activeTab: 'kanban',
-
-    // ── Modal
-    showModal: false,
-    mode: 'view',  // 'view' | 'create' | 'edit'
-    task: null,
-
-    // ── Data (from global vars injected above)
-    tasksData:  TASKS_DATA,
-    usersData:  USERS_DATA,
-    statuses:   STATUSES,
-    priorities: PRIORITIES,
-
-    // ── Calendar state
-    calYear:  today.getFullYear(),
-    calMonth: today.getMonth(),  // 0-based
-    calFilterUser: '',
-
-    // ── Day detail sidebar
-    dayDetailOpen: false,
-    dayDetailLabel: '',
-    dayDetailTasks: [],
-
-    // ── Modal helpers
-    openCreate() {
-      this.mode = 'create';
-      this.task = null;
-      this.showModal = true;
-    },
-    openView(taskId) {
-      this.task = this.tasksData.find(t => t.id === taskId) || null;
-      this.mode = 'view';
-      this.showModal = true;
-    },
-    closeModal() {
-      this.showModal = false;
-      this.task = null;
-    },
-    confirmDelete(taskId) {
-      if (confirm('¿Eliminar esta tarea? Esta acción no se puede deshacer.')) {
-        const f = document.createElement('form');
-        f.method = 'POST';
-        f.action = `/tasks/${taskId}/delete`;
-        document.body.appendChild(f);
-        f.submit();
-      }
-    },
-
-    // ── User helpers
-    getUserName(uid) {
-      if (!uid) return 'Sin asignar';
-      const u = this.usersData.find(u => u.id === uid);
-      return u ? u.full_name : 'Desconocido';
-    },
-    getUserColor(uid) {
-      if (!uid) return '#9ca3af';
-      const u = this.usersData.find(u => u.id === uid);
-      return u ? u.avatar_color : '#9ca3af';
-    },
-    getUserByUid(uid) {
-      return this.usersData.find(u => u.id === uid) || null;
-    },
-
-    // ── Calendar computed
-    get calMonthLabel() {
-      const months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
-                      'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-      return `${months[this.calMonth]} ${this.calYear}`;
-    },
-
-    get calCells() {
-      const year = this.calYear, month = this.calMonth;
-      const firstDay = new Date(year, month, 1);
-      const lastDay  = new Date(year, month + 1, 0);
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
-
-      // Monday-based: getDay() 0=Sun→6, 1=Mon→0, ...
-      let startDow = (firstDay.getDay() + 6) % 7;  // 0=Mon
-      const cells = [];
-
-      // Previous month fill
-      for (let i = startDow - 1; i >= 0; i--) {
-        const d = new Date(year, month, -i);
-        cells.push({ day: d.getDate(), date: this._fmtDate(d), currentMonth: false, isToday: false });
-      }
-
-      // Current month
-      for (let d = 1; d <= lastDay.getDate(); d++) {
-        const dt = new Date(year, month, d);
-        const dateStr = this._fmtDate(dt);
-        cells.push({ day: d, date: dateStr, currentMonth: true, isToday: dateStr === todayStr });
-      }
-
-      // Next month fill to complete grid rows
-      const remaining = cells.length % 7 === 0 ? 0 : 7 - (cells.length % 7);
-      for (let d = 1; d <= remaining; d++) {
-        const dt = new Date(year, month + 1, d);
-        cells.push({ day: d, date: this._fmtDate(dt), currentMonth: false, isToday: false });
-      }
-      return cells;
-    },
-
-    _fmtDate(d) {
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    },
-
-    getTasksForCell(cell) {
-      return this.tasksData.filter(t => {
-        if (!t.due_date) return false;
-        if (t.due_date !== cell.date) return false;
-        if (this.calFilterUser && t.assigned_to !== this.calFilterUser) return false;
-        return true;
-      });
-    },
-
-    prevMonth() {
-      if (this.calMonth === 0) { this.calMonth = 11; this.calYear--; }
-      else this.calMonth--;
-    },
-    nextMonth() {
-      if (this.calMonth === 11) { this.calMonth = 0; this.calYear++; }
-      else this.calMonth++;
-    },
-
-    openDayDetail(cell) {
-      const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-      const [y, m, d] = cell.date.split('-');
-      this.dayDetailLabel = `${parseInt(d)} ${months[parseInt(m)-1]} ${y}`;
-      this.dayDetailTasks = this.getTasksForCell(cell);
-      this.dayDetailOpen = true;
-    }
-  };
-}
-</script>
+{# ── Cargar lógica Alpine desde archivo externo ────────────────────────── #}
+<script src="/static/board.js"></script>
 {% endblock %}
